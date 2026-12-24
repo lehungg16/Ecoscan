@@ -1,4 +1,4 @@
-import io, json, sqlite3
+import io, json, re, sqlite3
 from pathlib import Path
 import ollama
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -34,14 +34,17 @@ db("CREATE TABLE IF NOT EXISTS scans(id INTEGER PRIMARY KEY, label TEXT, conf RE
 def hoi_ollama(img):
     buf = io.BytesIO()
     img.save(buf, "JPEG")
-    schema = {"type": "object", "required": ["label"], "properties": {
-        "label": {"type": "string", "enum": [*HUONG_DAN, "khong_ro"]}}}
-    prompt = ("Vật rác chính trong ảnh làm bằng gì? nhua, giay, kim_loai, thuy_tinh, khac. "
-              "Không chắc thì trả khong_ro.")
+    prompt = ("Vật rác chính trong ảnh làm bằng gì? Nếu là túi rác lẫn nhiều loại, "
+            "hộp xốp hoặc đồ bẩn dính thức ăn thì trả lời khac. "
+            "Chỉ trả lời đúng một từ trong: "
+            "nhua, giay, kim_loai, thuy_tinh, khac, khong_ro.")
     try:
-        r = llm.chat(model="qwen3.5:4b", format=schema, think=False,
+        r = llm.chat(model="qwen2.5:3b", think=False, options={"temperature": 0},
                      messages=[{"role": "user", "content": prompt, "images": [buf.getvalue()]}])
-        return json.loads(r.message.content)["label"]
+        text = (r.message.content or "").lower()
+        print("Ollama trả lời:", repr(text))
+        found = [k for k in [*HUONG_DAN, "khong_ro"] if re.search(rf"\b{k}\b", text)]
+        return found[0] if len(found) == 1 else "khong_ro"
     except Exception as e:
         print("Lỗi Ollama:", e)
         return "khong_ro"
@@ -83,3 +86,7 @@ def fix(id: int = Form(...), label: str = Form(...)):
         raise HTTPException(400, "Nhãn không hợp lệ")
     db("UPDATE scans SET fixed=? WHERE id=?", (label, id))
     return {"huong_dan": HUONG_DAN[label]}
+
+@app.get("/points")
+def points():
+    return json.loads((BASE / "diem.json").read_text(encoding="utf-8"))

@@ -1,0 +1,5 @@
+[
+ {"ten":"Điểm mẫu A","lat":13.7590,"lng":109.2190,"loai":["nhua","kim_loai"]},
+ {"ten":"Điểm mẫu B","lat":13.7700,"lng":109.2230,"loai":["giay","nhua"]},
+ {"ten":"Điểm mẫu C","lat":13.7820,"lng":109.2000,"loai":["thuy_tinh","kim_loai","giay"]}
+]

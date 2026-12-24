@@ -2,7 +2,10 @@
 <html lang="vi"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EcoScan</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
+#map{height:18rem;margin-top:.5rem}
 :root{color-scheme:light dark}
 body{font-family:system-ui,sans-serif;max-width:28rem;margin:auto;padding:1rem;line-height:1.5}
 h1{color:#178a4c}
@@ -15,11 +18,33 @@ input,select{font-size:1rem;width:100%;margin:.5rem 0}
 <img id="anh" alt="">
 <p id="kq" aria-live="polite"></p>
 <label id="sua" hidden>Kết quả sai? Chọn lại<select id="s"></select></label>
+<h2>Điểm thu gom gần bạn</h2>
+<p id="gan">Chạm vào bản đồ để đặt vị trí của bạn.</p>
+<div id="map"></div>
 <script>
 const TEN={nhua:"Nhựa",giay:"Giấy",kim_loai:"Kim loại",thuy_tinh:"Thủy tinh",khac:"Khác"};
 s.add(new Option("Chọn chất liệu",""));
 for(const k in TEN) s.add(new Option(TEN[k],k));
 let id;
+let viTri=[13.7700,109.2200], loai="", diem=[];
+const map=L.map("map").setView(viTri,14);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);
+const lop=L.layerGroup().addTo(map);
+function ve(){
+  lop.clearLayers();
+  L.circleMarker(viTri).bindPopup("Bạn").addTo(lop);
+  const ds=diem.filter(p=>!loai||p.loai.includes(loai))
+    .sort((a,b)=>map.distance(viTri,[a.lat,a.lng])-map.distance(viTri,[b.lat,b.lng]));
+  ds.forEach(p=>L.marker([p.lat,p.lng]).bindPopup(p.ten).addTo(lop));
+  gan.textContent=ds[0]
+    ?"Gần nhất: "+ds[0].ten+", cách khoảng "+Math.round(map.distance(viTri,[ds[0].lat,ds[0].lng]))+" m (đường chim bay)"
+    :"Chưa có điểm nhận loại này.";
+}
+map.on("click",e=>{viTri=[e.latlng.lat,e.latlng.lng];ve()});
+map.on("locationfound",e=>{viTri=[e.latlng.lat,e.latlng.lng];map.panTo(viTri);ve()});
+map.locate();
+fetch("/points").then(r=>r.json()).then(d=>{diem=d;ve()});
+
 async function goi(url,data){
   const r=await fetch(url,{method:"POST",body:data});
   const j=await r.json().catch(()=>({}));
@@ -34,6 +59,7 @@ f.onchange=async()=>{
   try{
     const j=await goi("/scan",d);
     id=j.id; sua.hidden=false; s.value="";
+    loai=j.huong_dan&&j.label!=="khac"?j.label:""; ve();
     kq.textContent=j.huong_dan?TEN[j.label]+": "+j.huong_dan:"Chưa rõ, bạn chọn chất liệu giúp nhé.";
   }catch(e){kq.textContent=e.message}
   f.value="";
@@ -41,7 +67,7 @@ f.onchange=async()=>{
 s.onchange=async()=>{
   if(!s.value) return;
   const d=new FormData(); d.append("id",id); d.append("label",s.value);
-  try{const j=await goi("/fix",d); kq.textContent=TEN[s.value]+": "+j.huong_dan}
+  try{const j=await goi("/fix",d); loai=s.value==="khac"?"":s.value; ve(); kq.textContent=TEN[s.value]+": "+j.huong_dan}
   catch(e){kq.textContent=e.message}
 };
 </script>
