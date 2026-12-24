@@ -1,0 +1,10 @@
+path: dataset
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: nhua
+  1: giay
+  2: kim_loai
+  3: thuy_tinh
+  4: khac
